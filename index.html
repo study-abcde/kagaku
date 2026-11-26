@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>共テ化学 暗記</title>
+<style>
+:root{
+  --bg:#f2f5f7; --surface:#ffffff; --ink:#17212b; --sub:#5b6b79; --line:#d5dde3;
+  --accent:#0b6e8a; --accent-ink:#ffffff; --ok:#1d7a4a; --ok-bg:#e1f3e9; --ng:#b4322b; --ng-bg:#fbe7e5;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#10161b; --surface:#19222a; --ink:#e8eef2; --sub:#93a3b0; --line:#2c3a45;
+    --accent:#4cb6d3; --accent-ink:#08242d; --ok:#6fd49b; --ok-bg:#16352a; --ng:#f0897f; --ng-bg:#3b1f1d;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+  line-height:1.7; padding:16px; min-height:100vh;
+}
+main{max-width:560px; margin:0 auto}
+h1{font-size:1.25rem; margin:4px 0 2px}
+.stat{color:var(--sub); font-size:.9rem; margin:0 0 14px}
+.row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px}
+select,button{font:inherit; color:inherit}
+select{
+  background:var(--surface); border:1px solid var(--line); border-radius:8px;
+  padding:8px 10px; flex:1; min-width:0;
+}
+label.chk{display:flex; align-items:center; gap:6px; font-size:.95rem; white-space:nowrap}
+.tabs{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:16px; background:var(--surface)}
+.tabs button{flex:1; border:0; background:transparent; padding:10px 0; cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent); color:var(--accent-ink); font-weight:700}
+.card{
+  background:var(--surface); border:1px solid var(--line); border-radius:14px;
+  padding:24px 20px; min-height:200px; display:flex; flex-direction:column; justify-content:center;
+  cursor:pointer; user-select:none;
+}
+.cat{font-size:.8rem; color:var(--sub); margin-bottom:10px}
+.q{font-size:1.3rem; font-weight:700}
+.a{font-size:1.5rem; font-weight:700; color:var(--accent); margin-top:14px; padding-top:14px; border-top:1px dashed var(--line)}
+.hint{font-size:.85rem; color:var(--sub); margin-top:14px}
+.actions{display:flex; gap:10px; margin-top:14px}
+.btn{
+  flex:1; border:1px solid var(--line); background:var(--surface); border-radius:10px;
+  padding:12px; cursor:pointer; font-weight:700;
+}
+.btn.main{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+.btn.ok{color:var(--ok)} .btn.ng{color:var(--ng)}
+.btn:focus-visible,select:focus-visible,.tabs button:focus-visible,.card:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+.choices{display:grid; gap:10px; margin-top:14px}
+.choice{
+  text-align:left; border:1px solid var(--line); background:var(--surface);
+  border-radius:10px; padding:12px 14px; cursor:pointer;
+}
+.choice.right{background:var(--ok-bg); border-color:var(--ok); color:var(--ok); font-weight:700}
+.choice.wrong{background:var(--ng-bg); border-color:var(--ng); color:var(--ng)}
+.msg{margin-top:12px; font-weight:700}
+.empty{padding:40px 10px; text-align:center; color:var(--sub)}
+.small{font-size:.8rem; color:var(--sub); text-align:center; margin-top:22px}
+.link{background:none; border:0; color:var(--sub); text-decoration:underline; cursor:pointer; font-size:.8rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>共テ化学 暗記</h1>
+  <p class="stat" id="stat"></p>
+
+  <div class="row">
+    <select id="cat" aria-label="分野"></select>
+    <label class="chk"><input type="checkbox" id="weakOnly">苦手のみ</label>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-card" aria-selected="true">暗記カード</button>
+    <button role="tab" id="tab-quiz" aria-selected="false">4択クイズ</button>
+  </div>
+
+  <div id="view"></div>
+
+  <p class="small"><button class="link" id="reset">記録をリセット</button></p>
+</main>
+
+<script>
+// ===== 問題データ：[分野, 問題, 答え] を足すだけで増やせます =====
+const CARDS = [
+  // 色・沈殿
+  ["色・沈殿","Cu²⁺水溶液の色","青"],
+  ["色・沈殿","Fe²⁺水溶液の色","淡緑色"],
+  ["色・沈殿","Fe³⁺水溶液の色","黄褐色"],
+  ["色・沈殿","Ni²⁺水溶液の色","緑色"],
+  ["色・沈殿","MnO₄⁻水溶液の色","赤紫色"],
+  ["色・沈殿","CrO₄²⁻水溶液の色","黄色"],
+  ["色・沈殿","Cr₂O₇²⁻水溶液の色","赤橙色"],
+  ["色・沈殿","AgClの沈殿の色","白色"],
+  ["色・沈殿","AgBrの沈殿の色","淡黄色"],
+  ["色・沈殿","AgIの沈殿の色","黄色"],
+  ["色・沈殿","Ag₂CrO₄の沈殿の色","赤褐色"],
+  ["色・沈殿","BaSO₄の沈殿の色","白色"],
+  ["色・沈殿","PbI₂の沈殿の色","黄色"],
+  ["色・沈殿","CuSの沈殿の色","黒色"],
+  ["色・沈殿","PbSの沈殿の色","黒色"],
+  ["色・沈殿","ZnSの沈殿の色","白色"],
+  ["色・沈殿","CdSの沈殿の色","黄色"],
+  ["色・沈殿","Cu(OH)₂の沈殿の色","青白色"],
+  ["色・沈殿","Fe(OH)₃の沈殿の色","赤褐色"],
+
+  // 炎色反応
+  ["炎色反応","Liの炎色反応","赤色"],
+  ["炎色反応","Naの炎色反応","黄色"],
+  ["炎色反応","Kの炎色反応","赤紫色"],
+  ["炎色反応","Cuの炎色反応","青緑色"],
+  ["炎色反応","Caの炎色反応","橙赤色"],
+  ["炎色反応","Srの炎色反応","深赤（紅）色"],
+  ["炎色反応","Baの炎色反応","黄緑色"],
+
+  // 気体
+  ["気体","塩化アンモニウム＋水酸化カルシウム（加熱）で発生する気体","アンモニア NH₃"],
+  ["気体","亜鉛＋希硫酸で発生する気体","水素 H₂"],
+  ["気体","石灰石＋希塩酸で発生する気体","二酸化炭素 CO₂"],
+  ["気体","硫化鉄(II)＋希硫酸で発生する気体","硫化水素 H₂S"],
+  ["気体","銅＋濃硝酸で発生する気体","二酸化窒素 NO₂"],
+  ["気体","銅＋希硝酸で発生する気体","一酸化窒素 NO"],
+  ["気体","銅＋濃硫酸（加熱）で発生する気体","二酸化硫黄 SO₂"],
+  ["気体","酸化マンガン(IV)＋濃塩酸（加熱）で発生する気体","塩素 Cl₂"],
+  ["気体","過酸化水素水＋酸化マンガン(IV)で発生する気体","酸素 O₂"],
+  ["気体","塩素の色","黄緑色"],
+  ["気体","二酸化窒素の色","赤褐色"],
+  ["気体","硫化水素のにおい","腐卵臭"],
+  ["気体","アンモニアの捕集法","上方置換"],
+  ["気体","アンモニアの乾燥剤","ソーダ石灰（酸性の乾燥剤は不可）"],
+  ["気体","塩素の乾燥剤","濃硫酸"],
+  ["気体","一酸化窒素の捕集法","水上置換（空気中で NO₂ になるため）"],
+
+  // 工業的製法
+  ["工業的製法","アンモニアの工業的製法","ハーバー・ボッシュ法（Fe系触媒）"],
+  ["工業的製法","硝酸の工業的製法","オストワルト法（Pt触媒）"],
+  ["工業的製法","硫酸の工業的製法","接触法（V₂O₅触媒）"],
+  ["工業的製法","炭酸ナトリウムの工業的製法","アンモニアソーダ法（ソルベー法）"],
+  ["工業的製法","水酸化ナトリウムの工業的製法","塩化ナトリウム水溶液の電気分解（イオン交換膜法）"],
+  ["工業的製法","アルミニウムの製造法","溶融塩電解（氷晶石を加えたAl₂O₃）"],
+  ["工業的製法","銅の電解精錬で粗銅をつなぐ極","陽極"],
+
+  // 理論・電気化学
+  ["理論","ルシャトリエの原理","平衡が外部の変化を打ち消す向きに移動する"],
+  ["理論","ヘスの法則","反応熱は始状態と終状態だけで決まる（経路によらない）"],
+  ["理論","触媒のはたらき","活性化エネルギーを下げる（平衡は移動しない）"],
+  ["理論","pHの定義","pH = −log₁₀[H⁺]"],
+  ["理論","気体の状態方程式","PV = nRT"],
+  ["理論","アボガドロ定数","6.0×10²³ /mol"],
+  ["理論","ファラデー定数","9.65×10⁴ C/mol"],
+  ["理論","ブレンステッド・ローリーの酸の定義","H⁺を与える物質"],
+  ["理論","電池の負極で起こる反応","酸化"],
+  ["理論","電気分解の陰極で起こる反応","還元"],
+  ["理論","ダニエル電池の負極","Zn"],
+  ["理論","鉛蓄電池の正極活物質","PbO₂（電解液は希硫酸）"],
+  ["理論","沸点上昇・凝固点降下の大きさを決める量","溶質粒子の質量モル濃度"],
+
+  // 有機・高分子
+  ["有機","第二級アルコールを酸化して得られる物質","ケトン"],
+  ["有機","第一級アルコールを酸化して得られる物質","アルデヒド → カルボン酸"],
+  ["有機","ヨードホルム反応で生じる黄色沈殿","ヨードホルム CHI₃"],
+  ["有機","銀鏡反応で検出できる基","ホルミル基（アルデヒド基）"],
+  ["有機","フェーリング液の還元で生じる赤色沈殿","酸化銅(I) Cu₂O"],
+  ["有機","カルボン酸＋アルコール → ？（反応名）","エステル化（エステル＋水）"],
+  ["有機","エステルを塩基で加水分解する反応","けん化"],
+  ["有機","ベンゼンのニトロ化の試薬","濃硝酸＋濃硫酸（混酸）"],
+  ["有機","フェノール類の検出（FeCl₃水溶液）","紫色（青〜赤紫）に呈色"],
+  ["有機","アニリンのさらし粉による呈色","赤紫色"],
+  ["有機","不飽和結合の検出（臭素水）","臭素水の赤褐色が脱色される"],
+  ["有機","アセチレンの実験室的製法","炭化カルシウム（カーバイド）＋水"],
+  ["有機","ヨウ素デンプン反応の色","青紫色"],
+  ["有機","キサントプロテイン反応の色","黄色（アルカリ性にすると橙黄色）"],
+  ["有機","ビウレット反応の色","赤紫色（NaOH＋CuSO₄、ペプチド結合）"],
+  ["有機","ニンヒドリン反応の色","赤紫〜青紫色"],
+  ["有機","スクロースの加水分解で得られる混合物","転化糖（グルコース＋フルクトース）"],
+  ["有機","ナイロン66の原料","アジピン酸＋ヘキサメチレンジアミン（縮合重合）"],
+  ["有機","PETの原料","テレフタル酸＋エチレングリコール（縮合重合）"],
+  ["有機","油脂のけん化で得られる物質","セッケン＋グリセリン"]
+];
+
+// ===== 状態 =====
+const KEY = "chem-memo-v1";
+let store = {known:[], weak:[]};
+try { store = Object.assign(store, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch(e){}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} };
+
+const $ = s => document.querySelector(s);
+const view = $("#view");
+let mode = "card", queue = [], pos = 0, flipped = false, answered = false, quizScore = {ok:0, total:0}, current = null;
+
+// ===== ユーティリティ =====
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const addTo = (k,id) => { if(!store[k].includes(id)) store[k].push(id); };
+const removeFrom = (k,id) => { store[k] = store[k].filter(x => x !== id); };
+
+function pool(){
+  const c = $("#cat").value, w = $("#weakOnly").checked;
+  return CARDS.map((_,i)=>i).filter(i => (c==="all" || CARDS[i][0]===c) && (!w || store.weak.includes(i)));
+}
+function updateStat(){
+  $("#stat").textContent = `覚えた ${store.known.length} / ${CARDS.length}　苦手 ${store.weak.length}`;
+}
+function rebuild(){
+  queue = shuffle(pool()); pos = 0; flipped = false; answered = false; quizScore = {ok:0,total:0};
+  render();
+}
+
+// ===== 描画 =====
+function render(){
+  updateStat();
+  if (!queue.length){
+    view.innerHTML = `<div class="empty">この条件の問題がありません。<br>「苦手のみ」を外すか、分野を変えてください。</div>`;
+    return;
+  }
+  if (pos >= queue.length){
+    const extra = mode==="quiz" ? `<p>正解 ${quizScore.ok} / ${quizScore.total}</p>` : "";
+    view.innerHTML = `<div class="empty"><p><b>一周しました（${queue.length}問）</b></p>${extra}</div>
+      <div class="actions"><button class="btn main" id="again">もう一周</button></div>`;
+    $("#again").onclick = rebuild;
+    return;
+  }
+  mode === "card" ? renderCard() : renderQuiz();
+}
+
+function renderCard(){
+  const [cat,q,a] = CARDS[queue[pos]];
+  view.innerHTML = `
+    <div class="card" id="card" tabindex="0" role="button" aria-label="カードをめくる">
+      <div class="cat">${cat}　${pos+1} / ${queue.length}</div>
+      <div class="q">${q}</div>
+      ${flipped ? `<div class="a">${a}</div>` : `<div class="hint">タップして答えを見る</div>`}
+    </div>
+    ${flipped ? `<div class="actions">
+      <button class="btn ng" id="no">まだ</button>
+      <button class="btn ok" id="yes">覚えた</button>
+    </div>` : ""}`;
+  $("#card").onclick = () => { flipped = !flipped; renderCard(); };
+  if (flipped){
+    $("#no").onclick  = () => mark(false);
+    $("#yes").onclick = () => mark(true);
+  }
+}
+function mark(ok){
+  const id = queue[pos];
+  if (ok){ addTo("known",id); removeFrom("weak",id); }
+  else   { addTo("weak",id);  removeFrom("known",id); }
+  save(); pos++; flipped = false; render();
+}
+
+function renderQuiz(){
+  const id = queue[pos]; const [cat,q,a] = CARDS[id];
+  if (current !== id){
+    current = id; answered = false;
+    let others = [...new Set(CARDS.filter(c => c[0]===cat && c[2]!==a).map(c=>c[2]))];
+    if (others.length < 3) others = [...new Set(CARDS.filter(c => c[2]!==a).map(c=>c[2]))];
+    renderQuiz.choices = shuffle([a, ...shuffle(others).slice(0,3)]);
+  }
+  view.innerHTML = `
+    <div class="card" style="cursor:default">
+      <div class="cat">${cat}　${pos+1} / ${queue.length}</div>
+      <div class="q">${q}</div>
+    </div>
+    <div class="choices">${renderQuiz.choices.map((c,i)=>`<button class="choice" data-i="${i}">${c}</button>`).join("")}</div>
+    <div id="after"></div>`;
+  view.querySelectorAll(".choice").forEach(b => b.onclick = () => pick(b, id));
+}
+function pick(btn, id){
+  if (answered) return; answered = true;
+  const a = CARDS[id][2], chosen = renderQuiz.choices[+btn.dataset.i], ok = chosen === a;
+  quizScore.total++; if (ok) quizScore.ok++;
+  if (ok){ addTo("known",id); removeFrom("weak",id); } else { addTo("weak",id); removeFrom("known",id); }
+  save(); updateStat();
+  view.querySelectorAll(".choice").forEach(b => {
+    const v = renderQuiz.choices[+b.dataset.i];
+    if (v === a) b.classList.add("right");
+    else if (b === btn) b.classList.add("wrong");
+  });
+  $("#after").innerHTML = `<div class="msg" style="color:var(${ok?"--ok":"--ng"})">${ok?"正解":"不正解　正しい答え：" + a}</div>
+    <div class="actions"><button class="btn main" id="next">次へ</button></div>`;
+  $("#next").onclick = () => { pos++; current = null; render(); };
+}
+
+// ===== イベント =====
+const cats = ["all", ...new Set(CARDS.map(c => c[0]))];
+$("#cat").innerHTML = cats.map(c => `<option value="${c}">${c==="all" ? "すべての分野" : c}</option>`).join("");
+$("#cat").onchange = rebuild;
+$("#weakOnly").onchange = rebuild;
+function setMode(m){
+  mode = m; current = null;
+  $("#tab-card").setAttribute("aria-selected", m==="card");
+  $("#tab-quiz").setAttribute("aria-selected", m==="quiz");
+  rebuild();
+}
+$("#tab-card").onclick = () => setMode("card");
+$("#tab-quiz").onclick = () => setMode("quiz");
+$("#reset").onclick = () => {
+  if (confirm("覚えた・苦手の記録をすべて消します。よろしいですか？")){
+    store = {known:[], weak:[]}; save(); rebuild();
+  }
+};
+document.addEventListener("keydown", e => {
+  if (mode==="card" && e.code==="Space" && queue.length && pos<queue.length){ e.preventDefault(); flipped=!flipped; renderCard(); }
+});
+
+rebuild();
+</script>
+</body>
+</html>
